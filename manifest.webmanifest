@@ -1,0 +1,15 @@
+{
+  "name": "Nolo: the Nala translator",
+  "short_name": "Nolo",
+  "description": "Translate English to Nala and back. Nala was invented in 1965 by Ed Naclerio and Rich Sonnenschein.",
+  "start_url": "./#translate",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d4473d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

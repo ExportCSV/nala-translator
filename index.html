@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nolo: Nala Translator</title>
+<meta name="description" content="Translate English to Nala and back. Nala is the private language Ed Naclerio and Rich Sonnenschein invented in 1965.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d2a25" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nolo">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm and a little playful, built to be easy to read for older eyes.
+   IDEA: a 1965 schoolboy's notebook: ruled paper, a red margin, Nala in handwriting.
+   PICTURE: the translator itself, written on a sheet of that notebook paper.
+   COLOUR and TYPE: white paper, ink, rule blue, margin red; at night a chalkboard. Atkinson Hyperlegible + Kalam.
+   LAYOUT: one column for phones, a tab bar at the bottom, centered and capped at 680px on big screens. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1d2a25);--paper:light-dark(#ffffff,#22322c);--ink:light-dark(#1f2433,#eef1e8);--soft:light-dark(#5b6275,#b9c4bb);
+--rule:light-dark(#d3e1f3,#33473f);--red:light-dark(#d4473d,#ff8f84);--blue:light-dark(#2a5ea8,#9cc4ff);--chip:light-dark(#f1f5fb,#2b3d36);
+--line:light-dark(#e3e7ef,#34463f);--good:light-dark(#2a5ea8,#9cc4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0 0 .4em}h2{font-size:28px}h3{font-size:19px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.hand{font-family:Kalam,"Comic Neue",cursive}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px}
+.logo{font-size:34px;font-weight:700;line-height:1;color:var(--red);margin:0}
+.logo small{display:block;font:14px "Atkinson Hyperlegible",sans-serif;color:var(--soft)}
+.iconbtn{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center}
+.iconbtn svg{width:22px;height:22px}
+main{max-width:680px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.view{display:none}.view.on{display:block}
+</style>
+<header class="top">
+  <p class="logo hand">Nolo<small>the Nala translator</small></p>
+  <button class="iconbtn" id="voiceBtn" aria-label="Voice settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+</header>
+<main>
+
+<style>
+.dir{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;gap:8px;margin-bottom:12px}
+.dir span{display:block;text-align:center;font-weight:700;padding:10px;border-radius:12px;background:var(--chip)}
+.swap{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--paper);display:grid;place-items:center}
+.swap svg{width:22px;height:22px}
+.entrybox{border:2px solid var(--line);border-radius:16px;background:var(--paper);padding:12px}
+.entrybox:focus-within{border-color:var(--blue)}
+textarea{width:100%;min-height:110px;border:0;background:none;resize:vertical;font-size:19px;line-height:1.45;outline:none}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+.mic{width:52px;height:52px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;flex:none}
+.mic svg{width:24px;height:24px}.mic.live{animation:pulse 1.1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--red) 25%,transparent)}}
+.keys{display:flex;gap:6px;overflow-x:auto;flex:1}
+.keys button{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--chip);font-size:20px}
+.ghost{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:9px 16px;min-height:44px}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.examples button{border:1px dashed var(--line);background:none;border-radius:999px;padding:8px 14px;min-height:44px;color:var(--soft)}
+.paper{position:relative;margin-top:16px;border-radius:16px;border:1px solid var(--line);background-color:var(--paper);
+ background-image:repeating-linear-gradient(to bottom,transparent 0 43px,var(--rule) 43px 44px);background-position:0 18px;padding:16px 16px 12px 58px;min-height:170px;box-shadow:0 1px 0 var(--line),0 10px 24px -18px rgba(0,0,0,.35)}
+.paper::before{content:"";position:absolute;top:0;bottom:0;left:42px;width:2px;background:var(--red);opacity:.65}
+.out{font-size:27px;line-height:44px;min-height:88px;white-space:pre-wrap;overflow-wrap:anywhere}
+.out.en{font-family:"Atkinson Hyperlegible",sans-serif;font-size:21px}
+.out .w{display:inline;border:0;background:none;padding:0;font:inherit;line-height:inherit;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px;text-decoration-color:var(--blue)}
+.out .w.r{text-decoration-style:dotted;text-decoration-color:var(--soft)}
+.out .w.g{text-decoration-style:dashed;text-decoration-color:var(--red)}
+.out .w.u{text-decoration-style:wavy;text-decoration-color:var(--red);color:var(--red)}
+.out .w.f{text-decoration-color:var(--red)}
+.empty{color:var(--soft);font-size:19px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.primary{border:0;background:var(--ink);color:var(--bg);border-radius:999px;padding:10px 18px;min-height:44px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+.primary svg{width:20px;height:20px}
+.toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-left:auto;color:var(--soft);font-size:15px}
+.toggle input{width:22px;height:22px;accent-color:var(--red)}
+.status{font-size:14px;color:var(--soft);min-height:20px;margin:8px 0 0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin-top:12px}
+.legend i{font-style:normal;text-decoration:underline 2px;text-underline-offset:5px}
+.legend .k{text-decoration-color:var(--blue)}.legend .r{text-decoration-style:dotted}.legend .g{text-decoration-style:dashed;text-decoration-color:var(--red)}
+</style>
+<section class="view on" id="v-translate" aria-label="Translate">
+  <div class="dir"><span id="fromLbl">English</span>
+    <button class="swap" id="swap" aria-label="Switch direction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></button>
+    <span id="toLbl">Nala</span></div>
+  <div class="entrybox">
+    <label for="src" class="sr" style="position:absolute;left:-9999px">Text to translate</label>
+    <textarea id="src" placeholder="Type or say something in English…" autocomplete="off" autocapitalize="sentences"></textarea>
+    <div class="tools">
+      <button class="mic" id="mic" aria-label="Speak instead of typing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="keys" id="keys" hidden></div>
+      <button class="ghost" id="clear">Clear</button>
+    </div>
+  </div>
+  <div class="examples" id="examples"></div>
+  <div class="paper">
+    <div class="out hand" id="out" aria-live="polite"><span class="empty">Your translation shows up here.</span></div>
+    <div class="acts">
+      <button class="primary" id="speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg><span>Hear it</span></button>
+      <button class="ghost" id="copy">Copy</button>
+      <button class="ghost" id="share" hidden>Share</button>
+      <label class="toggle" id="oldWrap"><input type="checkbox" id="old"> Old typed style</label>
+    </div>
+  </div>
+  <p class="status" id="hint" hidden></p>
+  <p class="status" id="status"></p>
+  <div class="legend"><span><i class="k">word</i> a known Nala word</span><span><i class="r">word</i> built from the rules</span><span><i class="g">word</i> rough guess</span><span>Tap any word to see how it works.</span></div>
+</section>
+
+<style>
+.search{width:100%;font-size:18px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--paper);min-height:48px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.seg button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:8px 14px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dict{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.dict li{border-bottom:1px solid var(--line)}
+.dict button{width:100%;text-align:left;background:none;border:0;padding:10px 4px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:baseline;min-height:52px}
+.dict .na{font-family:Kalam,cursive;font-size:22px;color:var(--red);line-height:1.2}
+#hint button{border:0;background:none;color:var(--blue);text-decoration:underline;padding:6px 0;min-height:44px;font-size:15px}
+.dict .tag{font-size:13px;color:var(--soft);margin-left:6px}
+.count{color:var(--soft);font-size:14px}
+</style>
+<section class="view" id="v-dictionary" aria-label="Dictionary">
+  <h2>Dictionary</h2>
+  <input class="search" id="q" type="search" placeholder="Search English or Nala" aria-label="Search the dictionary">
+  <div class="seg" id="filt">
+    <button aria-pressed="true" data-f="all">All</button><button aria-pressed="false" data-f="w">Word swaps</button><button aria-pressed="false" data-f="s">Sound swaps</button><button aria-pressed="false" data-f="p">Phrases</button>
+  </div>
+  <p class="count" id="count"></p>
+  <ul class="dict" id="dict"></ul>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse;margin:8px 0 22px;font-size:16px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--soft);font-weight:700}
+td.na{font-family:Kalam,cursive;font-size:20px;color:var(--red);white-space:nowrap}
+.note{background:var(--chip);border-radius:12px;padding:12px 14px;font-size:16px}
+.rl{list-style:none;margin:6px 0 22px;padding:0;border-top:1px solid var(--line)}
+.rl li{padding:10px 2px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:2px 12px;align-items:baseline}
+.rl .na{font-family:Kalam,cursive;font-size:24px;color:var(--red);line-height:1.1;grid-row:span 2}
+.rl b{font-weight:700}.rl small{color:var(--soft);font-size:15px;line-height:1.45}
+</style>
+<section class="view" id="v-rules" aria-label="Rules">
+  <h2>How Nala works</h2>
+  <p>Nala is English in disguise. A few dozen everyday words have fixed swaps you just learn (those are in the dictionary). Every other word is built by trading its sounds for Nala sounds, using the tables below. Grammar and word order stay English.</p>
+  <h3>Sound swaps</h3><ul class="rl" id="tSound"></ul>
+  <h3>Syllable swaps</h3><ul class="rl" id="tSyl"></ul>
+  <p>A few words are simply spelled backwards: one ↔ now, so a one-night stand is a <span class="hand" style="color:var(--red)">now-nun stimpld</span>, and wonder is <span class="hand" style="color:var(--red)">nowdat</span>.</p>
+  <h3>Grammar</h3><ul class="rl" id="tGram"></ul>
+  <h3>The old typed style</h3>
+  <p>Before phones and computers made accents easy, Nala was typed with stand-ins: a colon for ä (<span class="hand">v:g</span> = väg), a backtick beside a vowel for the accent (<span class="hand">fl`i</span> = flì, <span class="hand">C`uy</span> = Cùy), and a caret to join little words (<span class="hand">k^lyk</span> = "the link"). Paste either style into the translator; it reads both.</p>
+  <h3>How it sounds</h3>
+  <p class="note">Nobody ever wrote down exactly how Nala's letters sound. These are best guesses, and they're what the Hear it button uses. Rich, if any of them are off, please fix them on the <a href="#fix">Fix it</a> page.</p>
+  <table id="tSay"></table>
+</section>
+
+<style>
+.hero{border-radius:18px;background:var(--red);color:#fff;padding:20px;margin-bottom:18px;position:relative;overflow:hidden}
+.hero h2{font-size:34px;margin:0}.hero p{margin:.3em 0 0;font-size:17px}
+.hero .big{font-family:Kalam,cursive;font-size:26px;line-height:1.2;margin-top:12px}
+.hero svg{position:absolute;right:-10px;bottom:-14px;width:120px;opacity:.22}
+.steps{list-style:none;margin:10px 0 20px;padding:0;border-left:2px solid var(--rule)}
+.steps li{position:relative;padding:0 0 18px 22px}
+.steps li::before{content:"";position:absolute;left:-7px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--red)}
+.steps b{display:block;font-size:18px}
+blockquote{margin:16px 0;padding:12px 16px;border-left:3px solid var(--red);background:var(--chip);border-radius:0 12px 12px 0}
+</style>
+<section class="view" id="v-history" aria-label="History">
+  <div class="hero">
+    <h2>Nala, since 1965</h2>
+    <p>Invented February 16, 1965, by Ed Naclerio and Rich Sonnenschein.</p>
+    <p class="big" id="anniv"></p>
+    <svg viewBox="0 0 100 100" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M20 80 L70 30 L80 40 L30 90 Z"/><path d="M70 30 l8-8 10 10-8 8"/></svg>
+  </div>
+  <p>Two friends wanted a language nobody else could understand, so they made one up. They called it Nala. Say "Nala" in Nala and the a's turn into o's, so on paper it's spelled <span class="hand" style="color:var(--red);font-size:21px">Nolo</span>.</p>
+  <p>It grew in stages, which Ed later numbered like software releases:</p>
+  <ol class="steps">
+    <li><b>Nala 1.0: code letters</b>Single letters stood in for whole words, and names were built from the first two letters of a first and last name. Ed Naclerio became Edna. Rich Sonnenschein became Riso.</li>
+    <li><b>Nala 1.5: abbreviations</b>Shortened words, and new words built from two-letter abbreviations and sounds.</li>
+    <li><b>Nala 2.0: word chains</b>A word got traded for something it reminded you of, then that word for another: go → stop → sign → neon → light → heavy → load. So in Nala, "load" means "go." That's why downloading is <span class="hand" style="color:var(--red)">dressgo</span>.</li>
+    <li><b>Nala 3.0: sound swaps</b>Sounds and syllables traded places: "ee" became "ing," "en" became "ik," "an" became "impl." The old word chains stuck around, so Nala is a mix of both.</li>
+    <li><b>Nala 3.5: writing it down</b>A written form to pin down how words sound, with accented vowels, a past tense that always adds d, and a future that adds q.</li>
+  </ol>
+  <p>New words kept coming long after school. English is <span class="hand" style="color:var(--red)">Melanie</span>. Facebook is <span class="hand" style="color:var(--red)">Moonwash</span>. And the two of them never stopped calling each other <span class="hand" style="color:var(--red)">dortp</span>.</p>
+  <blockquote>Ed liked to point out what an exclusive club it was: Nala is spoken by one in every 3.5 billion people.</blockquote>
+  <p>This translator knows every Nala word on record and builds new ones from the rules, so Nala can keep going. If you know Nala and something looks wrong, <a href="#fix">help fix it</a>.</p>
+  <p class="note" id="installTip">To keep Nolo on your phone, open it in Safari or Chrome and choose <b>Add to Home Screen</b>. It works offline after that.</p>
+</section>
+
+<style>
+.field{display:block;margin:0 0 14px}
+.field span{display:block;font-weight:700;margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--paper);font-size:17px;min-height:48px}
+.field textarea{min-height:90px}
+.fixes{list-style:none;padding:0;margin:8px 0 16px}
+.fixes li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.fixes small{color:var(--soft);display:block}
+.addr{font-weight:700;overflow-wrap:anywhere}
+</style>
+<section class="view" id="v-fix" aria-label="Fix it">
+  <h2>Help fix Nala</h2>
+  <p>Know how a word really goes, or how something should sound? Rich, this means you. Save a correction here and the translator starts using it on this phone right away. Then send your corrections to Will so he can fix Nolo for everyone.</p>
+  <form id="fixForm">
+    <label class="field"><span>What kind of fix?</span>
+      <select id="fKind"><option value="word">A word or phrase</option><option value="sound">A sound swap rule</option><option value="say">How something is pronounced</option><option value="other">Something else</option></select></label>
+    <label class="field"><span>English</span><input id="fEn" autocomplete="off" placeholder="e.g. tomorrow"></label>
+    <label class="field"><span>Nala</span><input id="fNa" autocomplete="off" placeholder="e.g. tankmix"></label>
+    <label class="field"><span>How it sounds (optional)</span><input id="fSay" autocomplete="off" placeholder="e.g. TANK-mix"></label>
+    <label class="field"><span>Notes</span><textarea id="fNote" placeholder="Anything that helps: where it came from, how you two used it…"></textarea></label>
+    <button class="primary" type="submit">Save correction</button>
+  </form>
+  <h3 style="margin-top:22px">Your corrections <span class="count" id="fixCount"></span></h3>
+  <ul class="fixes" id="fixList"></ul>
+  <div class="acts">
+    <a class="primary" id="mail" href="#" style="text-decoration:none">Email them to Will</a>
+    <button class="ghost" id="copyFix">Copy them</button>
+  </div>
+  <p class="status">If your email app doesn't open, copy them and send them to <span class="addr" id="addr"></span>.</p>
+</section>
+
+</main>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px max(4px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;min-height:56px;text-decoration:none;color:var(--soft);font-size:13px;border-radius:12px}
+.tabs a svg{width:24px;height:24px}
+.tabs a[aria-current=page]{color:var(--red);font-weight:700}
+@media(min-width:760px){.tabs{left:50%;right:auto;transform:translateX(-50%);width:680px;border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0}}
+.sheet{position:fixed;inset:0;z-index:20;display:none}
+.sheet.on{display:block}
+.sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sheet .card{position:absolute;left:0;right:0;bottom:0;max-height:85vh;overflow:auto;background:var(--paper);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-width:680px;margin:0 auto;box-shadow:0 -10px 30px rgba(0,0,0,.2)}
+.sheet .x{float:right;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font-size:22px;line-height:1}
+.sheet .naw{font-family:Kalam,cursive;font-size:36px;color:var(--red);line-height:1.1}
+.sheet dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 10px;margin:12px 0}
+.sheet dt{color:var(--soft)}.sheet dd{margin:0}
+.range{width:100%;accent-color:var(--red);min-height:44px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+</style>
+<nav class="tabs" aria-label="Sections">
+  <a href="#translate" data-v="translate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/><path d="M14 6l3 3"/></svg>Translate</a>
+  <a href="#dictionary" data-v="dictionary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg>Dictionary</a>
+  <a href="#rules" data-v="rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rules</a>
+  <a href="#history" data-v="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>History</a>
+  <a href="#fix" data-v="fix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-3-3 2.5-2.5z"/></svg>Fix it</a>
+</nav>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="bd" data-close></div><div class="card" id="sheetCard"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Nolo engine: English <-> Nala. No DOM. Exposes globalThis.Nala */
+(function (G) {
+'use strict';
+
+/* ---------- Vocabulary: [english, nala, kind, flag]
+   kind: w = fixed word swap, s = known word built by the sound swaps, p = phrase
+   flag: '' known, '~' likely, '?' guess.  " / " pairs line up English and Nala forms. */
+const VOCAB = [
+['I','väg','s'],['my','mäg','s'],['me','tr','w'],['you, your','flì','s'],['yours','flìz','s'],['yourself','flìslägf','s'],
+['we','wing','s'],['he','wrk','w','~'],['she, her','job','w'],['they','kr','w','~'],['who','owl','w'],['the','k^','w'],
+['a, an','tor','s'],['and','impld','s'],['but','sig','w'],['or','it','w'],['it','or','w'],['if','änd','w'],['that','sr','w'],
+['this','cäg','s'],['those, these','cok','s'],['which','war','w','~'],['is, am, are, be','sy','w'],['was, were','syd','w'],
+['what','täst','w'],['when','klok','w'],['whenever','klokyr','w'],['ever','yr','w'],['have / had','styl / styld','w'],
+['might, may','mun','w'],['could, can','kumbr','w','~'],['there','xuk','w','~'],["don't",'tnt','w'],['as','il','w'],
+['no, not','pànt','w'],['at','r','w'],['very','windò','w'],['for','àt','w'],['much','map','w'],['of','òdr','w'],
+['many','mimpling','s'],['in','qäl','s'],['into','qältank','s'],['any','impling','s'],['on','tùc','s'],['anybody','implingbak','s'],
+['with','längc','w'],['everybody','yringbak','s','~'],['without','längciqt','w'],['anyway','implingwont','s'],
+['to, too, two','tank','s'],['another','implab','s'],['others','abs','s','~'],['by','bväg','s'],['so','sort','s'],['out','iqt','w'],
+['also','rùlsort','s'],['way','wont','w'],['all','rùl','s'],['ago','torlòd','w'],['now','wun','w','~'],['OK, okay','ork','s'],
+['today','tänt','s'],['day / days','änt / änts','s'],['tomorrow','tankmix','w','~'],['good','ga','w','~'],
+['go / went, gone','lòd / lòdd','w'],['think / thought','film / filmd','w'],['see / seeing','by / byy','w'],
+['look / looked','uq / uqd','w'],['look-see','uq-by','w'],['like','mak','w'],['write, right / written / writing','run / rund / runy','w'],
+['check','xut','w'],['send / sending','sif / sify','w'],['talk / talking / talked','tikl / tikly / tikld','w'],['want','wà','w'],
+['forget / forgot','àtland / àtlandd','w'],['remember','ringmokbat','s'],['say / said','stor / stord','s'],['know','nort','s'],
+['tell / telling','tläg / tlägy','s'],['call / called','krùl / krùld','s'],['use / using','flìz / flìzy','s'],['enjoy','ikjul','s'],
+['mention','mikqìt','s'],['happen','huxik','s'],['wonder','nowdat','s'],['meet / met','mingt / mingtd','s'],['hope','hortp','s'],
+['seem','singm','s'],['reply','ringplväg','s'],['receive','ringsingv','s'],['return','ringtatn','s'],['enter','iktat','s'],
+['guess','gsäx','s','~'],['says','starz','s','~'],['start','stò','w','~'],['take','ttork','s'],['pay','ptor','s'],['post','bay','w','?'],
+['download','dressgo','w'],['pass, nah','pàn','w','~'],['girl / girls','grom / gromz','w'],['girlfriend','gromfrif','w'],['friend','frif','w'],
+['brother','brab','w'],['sister','sägtat','s'],['son','sìt','s'],['English','Melanie','w'],['Facebook','Moonwash','w'],['CD','CuntDick','w'],
+['YouTube','FlìTankb','s'],['TV','TingVing','s'],['note','nortt','s'],['photo','forttort','s'],['picture','päntflìr','s'],['caption','kuxqìt','s'],
+['link','lyk','s'],['video','vubingort','s'],['voicemail','vulsmtorl','s'],['music','mflìzän','s'],['report','ringpitt','s'],
+['number','nästbat','s'],['reason','ringsìt','s'],['idea','vägdinga','s'],['problem','prafblok','s'],['years','yävrz','s'],
+['tip / trip','tug / trug','s','~'],['evening','ingvqäly','s'],['birthday','Batcänt','s'],['Sunday','Sìtänt','s'],['course','kits','s'],
+['couple','kupoy','s'],['some','säst','s'],['both','bortc','s'],['translator','trimplsltortat','s'],['includes','qälklankdz','s'],
+['happy','huxing','s'],['great','grtort','s'],['nice','nvägs','s'],['well','wläg','s'],['better / best','brdat / bum','s'],
+['old / new','ortld / nflì','s'],['quick','kwän','s'],['short','qitt','s'],['final / finally','fvägnoy / fvägnoying','s'],['brief','bringf','s'],
+['precise','pringsvägs','s'],['cool','kankl','s'],['excellent','utslägikt','s'],['interest / interesting','qältatum / qältatumy','s'],
+['steep','stingp','s'],['long','ltùcg','s'],['overdue','ortvatdank','s'],['belated','bingltortd','s'],['welcome','wlägkäst','s'],
+['sorry','Sixing','w'],['thanks, thank','cùy','w'],['thanks','cùz','w'],['forward','fitwatd','s'],['hi','hväg','s'],['please','plingz','s'],['keep','kingp','s'],['here','hävr','s'],
+['below','binglort','s'],['back','bim','w','~'],['awhile','torwvägl','s'],['mostly','mortstling','s'],['closely','klortsling','s'],
+['forward','fitwitd','s'],['pretty','proring','s','~'],['funny','fìting','s'],['than','cik','s'],['remarks','ringmokayz','s','~'],
+['stand','stimpld','s'],['care','kaw','s'],['name / named','ntorm / ntormd','s'],['fanfare','fimplfaw','s'],['Nala','Nolo','s'],
+['dope','dortp','w','~'],['up','wun','w','?'],
+/* phrases */
+['thank you','cùy','p'],['many thanks','mimpling cùz','p'],['feel free','lyf fring','p','~'],['round trip','riqnd trug','p','~'],
+['one-night stand','now-nun stimpld','p'],['take care','ttork kaw','p'],['by the way','bväg k^wont','p'],['of course','òdr kits','p'],
+['no problem','pànt prafblok','p'],['no way','pànt wont','p'],['check out','xut iqt','p'],['look forward to','uq fitwitd tank','p'],
+['nice talking to you','nvägs tikly tank flì','p'],['happy birthday','huxing Batcänt','p'],['happy Nala','huxing Nolo','p'],
+['much thanks','map cùy','p'],['I have no idea','väg styl pànt vägdinga','p']
+];
+/* 'up' and 'now' share wun: only 'now' decodes from it */
+
+const NOTES = {
+  'dortp':'What Ed and Rich called each other.','CuntDick':'A joke on the 1.0 letters C and D.','dressgo':'down = dress, load = go',
+  'lòd':'From the 2.0 chain go → stop → sign → neon → light → heavy → load.','torlòd':'a + go','owl':'Owls say "who."',
+  'huxik':'A sound-swap version. Rich remembers the original Nala word coming from "carpenter."','it':'Swapped with "or".','or':'Swapped with "it".',
+  'Melanie':'English is called Melanie.','Moonwash':'A later addition.','k^':'Joined to the next word: k^lyk = "the link".'
+};
+
+const EN2NA = new Map(), NA2EN = new Map(), PHRASES = [], NA_PHRASES = [], ALL = [];
+function addEntry(en, na, kind, flag) {
+  flag = flag || '';
+  const ep = en.split(' / '), np = na.split(' / ');
+  ALL.push({ en, na, kind, flag, note: NOTES[np[0]] || '' });
+  ep.forEach((part, i) => {
+    const n = np[Math.min(i, np.length - 1)];
+    const forms = part.split(', ').map(s => s.trim()).filter(Boolean);
+    const rec = { nala: n, en: forms, kind, flag, entry: ALL[ALL.length - 1] };
+    forms.forEach(f => {
+      const k = f.toLowerCase();
+      if (k.includes(' ')) PHRASES.push({ words: k.split(' '), nala: n, rec });
+      else if (!EN2NA.has(k)) EN2NA.set(k, rec);
+    });
+    const nk = n.toLowerCase();
+    if (kind === 'p' && nk.includes(' ')) NA_PHRASES.push({ words: nk.split(' '), rec });
+    else if (!NA2EN.has(nk)) NA2EN.set(nk, rec);
+  });
+}
+VOCAB.forEach(v => addEntry(v[0], v[1], v[2], v[3]));
+NA2EN.set('wun', NA2EN.get('wun')); // 'now' wins (added first)
+PHRASES.sort((a, b) => b.words.length - a.words.length);
+NA_PHRASES.sort((a, b) => b.words.length - a.words.length);
+
+/* ---------- user corrections (word swaps only change the translator) */
+let OV_EN = new Map(), OV_NA = new Map();
+function setCorrections(list) {
+  OV_EN = new Map(); OV_NA = new Map();
+  (list || []).forEach(c => {
+    if (c.kind !== 'word' || !c.english || !c.nala) return;
+    const rec = { nala: c.nala.trim(), en: [c.english.trim()], kind: 'fix', flag: '' };
+    OV_EN.set(c.english.trim().toLowerCase(), rec); OV_NA.set(c.nala.trim().toLowerCase(), rec);
+  });
+}
+
+/* ---------- English grammar helpers */
+const IRR = { went:'go',gone:'go',saw:'see',seen:'see',thought:'think',had:'have',has:'have',said:'say',met:'meet',made:'make',
+  forgot:'forget',forgotten:'forget',got:'get',gotten:'get',told:'tell',knew:'know',known:'know',wrote:'write',written:'write',sent:'send',
+  took:'take',taken:'take',came:'come',gave:'give',given:'give',did:'do',done:'do',left:'leave',felt:'feel',found:'find',heard:'hear',
+  kept:'keep',began:'begin',brought:'bring',bought:'buy',ran:'run',sat:'sit',stood:'stand',understood:'understand',spoke:'speak',
+  ate:'eat',drove:'drive',held:'hold',lost:'lose',paid:'pay',slept:'sleep',taught:'teach',won:'win',sang:'sing',became:'become',
+  built:'build',meant:'mean',sold:'sell',spent:'spend',woke:'wake',wore:'wear',threw:'throw',grew:'grow',flew:'fly',drew:'draw',
+  fell:'fall',broke:'break',chose:'choose',forgave:'forgive',hid:'hide',led:'lead',lit:'light',rode:'ride',rang:'ring',rose:'rise',
+  shook:'shake',shot:'shoot',sent:'send',stole:'steal',struck:'strike',swore:'swear',swam:'swim',tore:'tear',thrown:'throw',
+  sung:'sing',caught:'catch',fought:'fight',sought:'seek',dug:'dig',fed:'feed',bled:'bleed',sped:'speed',hung:'hang' };
+const PAST = {}; Object.keys(IRR).forEach(p => { const l = IRR[p]; if (!PAST[l]) PAST[l] = p; });
+Object.assign(PAST, { go:'went', see:'saw', have:'had', write:'wrote', get:'got', make:'made', is:'was' });
+const PRON = new Set(['i','you','we','he','she','they','it']);
+const CONTR = { "i'll":'vägq',"you'll":'flìq',"we'll":'wingq',"he'll":'wrkq',"she'll":'jobq',"they'll":'krq',"it'll":'orq',
+  "i'm":'väg sy',"you're":'flì sy',"we're":'wing sy',"they're":'kr sy',"it's":'or sy',"that's":'sr sy',"there's":'xuk sy',
+  "what's":'täst sy',"he's":'wrk sy',"she's":'job sy',"i've":'väg styl',"you've":'flì styl',"we've":'wing styl',"i'd":'väg styld',
+  "can't":'kumbr pànt',"won't":'pàntq',"doesn't":'tnt',"didn't":'tntd',"isn't":'sy pànt',"aren't":'sy pànt',"wasn't":'syd pànt',
+  "weren't":'syd pànt',"haven't":'styl pànt',"hasn't":'stylz pànt',"couldn't":'kumbr pànt',"wouldn't":'pàntq',"shouldn't":'pàntq' };
+
+function inflect(en, suf) {
+  if (suf === 'd') { if (PAST[en]) return PAST[en]; if (/e$/.test(en)) return en + 'd'; if (/[^aeiou]y$/.test(en)) return en.slice(0, -1) + 'ied'; return en + 'ed'; }
+  if (suf === 'z') { if (en === 'have') return 'has'; if (/(s|x|z|ch|sh)$/.test(en)) return en + 'es'; if (/[^aeiou]y$/.test(en)) return en.slice(0, -1) + 'ies'; return en + 's'; }
+  if (suf === 'y') { if (/ie$/.test(en)) return en.slice(0, -2) + 'ying'; if (/[^e]e$/.test(en)) return en.slice(0, -1) + 'ing'; return en + 'ing'; }
+  return en;
+}
+function lemmas(w) { // candidate [lemma, suffix]
+  const out = [];
+  if (IRR[w]) out.push([IRR[w], 'd']);
+  if (/ing$/.test(w) && w.length > 4) { const b = w.slice(0, -3); out.push([b, 'y'], [b + 'e', 'y']); if (/(.)\1$/.test(b)) out.push([b.slice(0, -1), 'y']); }
+  if (/ed$/.test(w) && w.length > 3) { const b = w.slice(0, -2); out.push([b, 'd'], [b + 'e', 'd'], [w.slice(0, -1), 'd']); if (/(.)\1$/.test(b)) out.push([b.slice(0, -1), 'd']); if (/i$/.test(b)) out.push([b.slice(0, -1) + 'y', 'd']); }
+  if (/ies$/.test(w)) out.push([w.slice(0, -3) + 'y', 'z']);
+  if (/es$/.test(w)) out.push([w.slice(0, -2), 'z']);
+  if (/s$/.test(w) && !/ss$/.test(w)) out.push([w.slice(0, -1), 'z']);
+  return out;
+}
+
+/* ---------- Pronunciations (CMU dictionary, loaded on demand) */
+let CMU = null, cmuState = 'idle', cmuWaiters = [];
+const CMU_URLS = ['./cmudict.js', 'https://cdn.jsdelivr.net/npm/cmu-pronouncing-dictionary@3.0.0/index.js'];
+function setCMU(dict) { CMU = dict; cmuState = 'ready'; cmuWaiters.splice(0).forEach(f => f()); }
+async function loadCMU() {
+  if (cmuState === 'ready') return true;
+  if (cmuState === 'loading') return new Promise(r => cmuWaiters.push(() => r(true)));
+  cmuState = 'loading';
+  for (const u of CMU_URLS) {
+    try { const m = await import(u); if (m && m.dictionary) { setCMU(m.dictionary); return true; } } catch (e) { /* try next */ }
+  }
+  cmuState = 'failed'; cmuWaiters.splice(0).forEach(f => f()); return false;
+}
+function phonesFor(w) { if (!CMU) return null; const p = CMU[w]; return p ? p.split(' ') : null; }
+
+/* ---------- Sound swaps on ARPAbet phonemes */
+const V = /^(AA|AE|AH|AO|AW|AY|EH|ER|EY|IH|IY|OW|OY|UH|UW)/;
+const CONS = { SH:'q', TH:'c', DH:'c', ZH:'zh', CH:'ch', JH:'j', HH:'h', NG:'ng', Y:'y', W:'w', K:'k', G:'g', B:'b', D:'d', F:'f', L:'l', M:'m', N:'n', P:'p', R:'r', S:'s', T:'t', V:'v', Z:'z' };
+function encodePhones(ph, word) {
+  const p = ph.map(x => x.replace(/\d/, '')), st = ph.map(x => (x.match(/\d/) || [''])[0]);
+  const n = p.length; let out = '', steps = [], i = 0;
+  const isV = k => k < n && V.test(p[k]);
+  const add = (s, why) => { out += s; if (why) steps.push(why); };
+  word = word || '';
+  while (i < n) {
+    const a = p[i], b = p[i + 1], c = p[i + 2];
+    // re- prefix
+    if (i === 0 && a === 'R' && (b === 'IY' || b === 'IH' || b === 'EH') && st[1] !== '1' && n > 3 && !isV(2)) { add('ring', 're- → ring'); i += 2; continue; }
+    if (i === 0 && a === 'R' && b === 'IY' && n > 3 && !isV(2) && /^re/.test(word)) { add('ring', 're- → ring'); i += 2; continue; }
+    // in- prefix
+    if (i === 0 && a === 'IH' && b === 'N' && n > 2) { add('qäl', 'in → qäl'); i += 2; continue; }
+    if (a === 'Y' && b === 'UW') { add('flì', '"you" → flì'); i += 2; continue; }
+    // -day
+    if (a === 'D' && b === 'EY' && (i + 2 === n || (c === 'Z' && i + 3 === n))) { add('änt', 'day → änt'); i += 2; continue; }
+    if (a === 'AH' && st[i] === '0' && b === 'D' && c === 'EY' && i + 3 >= n - 1) { i += 1; continue; }
+    if (!V.test(a)) { add(CONS[a] || a.toLowerCase()); i += 1; continue; }
+    switch (a) {
+      case 'AE':
+        if (b === 'N') { add('impl', 'an → impl'); i += 2; continue; }
+        if (b === 'P') { add('ux', 'ap → ux'); i += 2; continue; }
+        add('a'); i++; continue;
+      case 'EH':
+        if (b === 'L') { add('läg', 'el → läg'); i += 2; continue; }
+        if (b === 'R') { add('aw', 'air → aw'); i += 2; continue; }
+        if (b === 'N') { add('ik', 'en → ik'); i += 2; continue; }
+        if (b === 'S' && c === 'T') { add('um', 'est → um'); i += 3; continue; }
+        if (b === 'K' && c === 'S' && i === 0) { add('uts', 'ex → uts'); i += 3; continue; }
+        add('e'); i++; continue;
+      case 'IH':
+        if (b === 'R') { add('ävr', 'ear → ävr'); i += 2; continue; }
+        if (b === 'NG' && i + 2 === n) { add('y', '-ing → y'); i += 2; continue; }
+        if (b === 'NG' && c === 'Z' && i + 3 === n) { add('yz', '-ing → y'); i += 3; continue; }
+        if (b === 'S') { add('äg', 'short i → äg'); i += 2; continue; }
+        if (b === 'K') { add('än', 'ick → än'); i += 2; continue; }
+        if (b === 'P') { add('ug', 'ip → ug'); i += 2; continue; }
+        if (b === 'D') { add('ub', 'id → ub'); i += 2; continue; }
+        if (b === 'N' && i + 2 === n && /en$/.test(word)) { add('ik', 'en → ik'); i += 2; continue; }
+        add('i'); i++; continue;
+      case 'IY':
+        if (b === 'R') { add('ävr', 'ear → ävr'); i += 2; continue; }
+        add('ing', 'long e → ing'); i++; continue;
+      case 'AY': add('väg', 'long i → väg'); i++; continue;
+      case 'EY': add('tor', 'long a → tor'); i++; continue;
+      case 'OW': add('ort', 'long o → ort'); i++; continue;
+      case 'UW': add('ank', 'oo → ank'); i++; continue;
+      case 'OY': add('ul', 'oy → ul'); i++; continue;
+      case 'AW': add('iq', 'ow → iq'); i++; continue;
+      case 'UH': add('u'); i++; continue;
+      case 'ER': add('at', 'er → at'); i++; continue;
+      case 'AO':
+        if (b === 'R') { add('it', 'or → it'); i += 2; continue; }
+        if (b === 'NG') { add('tùcg', 'ong → tùcg'); i += 2; continue; }
+        if (b === 'N') { add('tùc', 'on → tùc'); i += 2; continue; }
+        add('rù', 'aw → rù'); i++; continue;
+      case 'AA':
+        if (b === 'N' && i + 2 === n) { add('tùc', 'on → tùc'); i += 2; continue; }
+        if (b === 'NG') { add('tùcg', 'ong → tùcg'); i += 2; continue; }
+        add('o'); i++; continue;
+      case 'AH':
+        if (b === 'L' && (i + 2 === n || p[i + 2] === 'IY' || p[i + 2] === 'Z' || p[i + 2] === 'D')) { add('oy', '-al → oy'); i += 2; continue; }
+        if (b === 'M') { add('äst', 'um → äst'); i += 2; continue; }
+        if (b === 'S' && c === 'T') { add('um', 'est → um'); i += 3; continue; }
+        if (b === 'N') {
+          if (/en(t|ts|s|ed)?$/.test(word) && (i + 2 >= n - 1)) { add('ik', 'en → ik'); i += 2; continue; }
+          add('ìt', 'un → ìt'); i += 2; continue;
+        }
+        if (b === 'R') { add('at', 'er → at'); i += 2; continue; }
+        add(st[i] === '0' ? 'a' : 'u'); i++; continue;
+    }
+    add(a.toLowerCase()); i++;
+  }
+  return { out, steps: [...new Set(steps)] };
+}
+
+/* ---------- Spelling fallback (rough, used before/without the pronunciation data) */
+function encodeSpelling(w) {
+  let s = w.toLowerCase();
+  const R = [[/tion\b/g,'qìt'],[/ing\b/g,'Y'],[/ture\b/g,'flìr'],[/sh/g,'q'],[/th/g,'c'],[/ph/g,'f'],[/ck/g,'k'],[/qu/g,'kw'],
+    [/ee|ea/g,'ING'],[/oo/g,'ANK'],[/ou|ow(?=[nl])/g,'IQ'],[/ow\b|oa/g,'ORT'],[/ay|ai/g,'TOR'],[/igh/g,'VÄG'],[/oi|oy/g,'UL'],
+    [/a([^aeiou])e\b/g,'TOR$1'],[/i([^aeiou])e\b/g,'VÄG$1'],[/o([^aeiou])e\b/g,'ORT$1'],[/u([^aeiou])e\b/g,'FLÌ$1'],
+    [/er\b|or\b|ar\b/g,'AT'],[/an/g,'IMPL'],[/en/g,'IK'],[/ic(k)?(?!h)/g,'ÄN'],[/el/g,'LÄG'],[/^re(?=[^aeiou])/g,'RING'],[/^in/g,'QÄL'],
+    [/y\b/g,'ING'],[/c(?=[eiy])/g,'s'],[/c(?!h)/g,'k'],[/x/g,'ks']];
+  R.forEach(([re, to]) => { s = s.replace(re, to); });
+  return s.toLowerCase();
+}
+
+/* ---------- Tokenizing */
+const WORD_EN = /[A-Za-z0-9][A-Za-z0-9']*(?:-[A-Za-z0-9']+)*/g;
+const WORD_NA = /[A-Za-zÀ-ÿ^0-9][A-Za-zÀ-ÿ^0-9'`]*(?:-[A-Za-zÀ-ÿ^0-9'`]+)*/g;
+function split(text, re) {
+  const parts = []; let last = 0, m; re.lastIndex = 0;
+  while ((m = re.exec(text))) { if (m.index > last) parts.push({ w: false, t: text.slice(last, m.index) }); parts.push({ w: true, t: m[0] }); last = m.index + m[0].length; }
+  if (last < text.length) parts.push({ w: false, t: text.slice(last) });
+  return parts;
+}
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const isCap = s => /^[A-Z]/.test(s);
+
+/* ---------- English -> Nala, one word */
+function encodeWord(raw) {
+  const w = raw.toLowerCase().replace(/’/g, "'");
+  if (/^\d/.test(w)) return { nala: raw, src: 'same' };
+  if (OV_EN.has(w)) return { nala: OV_EN.get(w).nala, src: 'fix', rec: OV_EN.get(w) };
+  if (CONTR[w]) return { nala: CONTR[w], src: 'known', how: ['contraction'] };
+  if (EN2NA.has(w)) { const r = EN2NA.get(w); return { nala: r.nala, src: 'known', rec: r }; }
+  if (/'s$/.test(w)) { const b = encodeWord(w.slice(0, -2)); return { ...b, nala: b.nala + 'z', how: (b.how || []).concat(["'s → z"]) }; }
+  if (w.includes('-')) { const ps = w.split('-').map(encodeWord); return { nala: ps.map(x => x.nala).join('-'), src: ps.every(x => x.src === 'known') ? 'known' : 'rule', how: ps.flatMap(x => x.how || []) }; }
+  for (const [lem, suf] of lemmas(w)) {
+    const r = OV_EN.get(lem) || EN2NA.get(lem);
+    if (r && lem.length >= 3 && (IRR[w] === lem || inflect(lem, suf) === w)) return { nala: r.nala + suf, src: 'known', rec: r, how: [suf === 'd' ? 'past: add d' : suf === 'z' ? 'plural: add z' : '-ing → y'] };
+  }
+  if (IRR[w]) { const b = encodeWord(IRR[w]); return { ...b, nala: b.nala + 'd', how: (b.how || []).concat(['past: add d']) }; }
+  const ph = phonesFor(w);
+  if (ph) { const e = encodePhones(ph, w); return { nala: e.out, src: 'rule', how: e.steps }; }
+  return { nala: encodeSpelling(w), src: 'rough', how: ['rough guess from spelling'] };
+}
+
+/* ---------- English -> Nala, text */
+function toNala(text) {
+  const parts = split(text, WORD_EN), out = [];
+  let sentStart = true, pendingQ = false;
+  const words = parts.map((p, i) => p.w ? i : -1).filter(i => i >= 0);
+  for (let k = 0; k < parts.length; k++) {
+    const p = parts[k];
+    if (!p.w) { out.push({ w: false, t: p.t }); if (/[.!?]\s*$/.test(p.t) || /[.!?]/.test(p.t)) sentStart = true; continue; }
+    // phrase match
+    let matched = null;
+    for (const ph of PHRASES) {
+      let ok = true, idx = k, used = [];
+      for (let j = 0; j < ph.words.length; j++) {
+        while (idx < parts.length && !parts[idx].w && /^\s+$/.test(parts[idx].t)) idx++;
+        if (idx >= parts.length || !parts[idx].w || parts[idx].t.toLowerCase().replace(/’/g, "'") !== ph.words[j]) { ok = false; break; }
+        used.push(idx); idx++;
+      }
+      if (ok) { matched = { ph, end: used[used.length - 1] }; break; }
+    }
+    if (matched) {
+      const enText = parts.slice(k, matched.end + 1).map(x => x.t).join('');
+      let n = matched.ph.nala; if (sentStart || isCap(p.t)) n = cap(n);
+      out.push({ w: true, t: n, en: enText, src: 'known', rec: matched.ph.rec, how: ['phrase'] });
+      k = matched.end; sentStart = false; continue;
+    }
+    const lw = p.t.toLowerCase();
+    if (lw === 'will') { // future tense: q on the pronoun, Ed's way
+      const prev = [...out].reverse().find(x => x.w);
+      const dropSpace = () => { if (out.length && !out[out.length - 1].w && /^\s+$/.test(out[out.length - 1].t) && k + 1 < parts.length && !parts[k + 1].w) out.pop(); };
+      if (prev && PRON.has((prev.en || '').toLowerCase())) { prev.t += 'q'; prev.how = (prev.how || []).concat(['future: add q']); dropSpace(); continue; }
+      pendingQ = true; dropSpace(); continue;
+    }
+    const e = encodeWord(p.t);
+    let n = e.nala;
+    if (pendingQ) { n += 'q'; e.how = (e.how || []).concat(['future: add q']); pendingQ = false; }
+    if (sentStart || (isCap(p.t) && /[a-z]/.test(p.t) && lw !== 'i')) n = cap(n);
+    out.push({ w: true, t: n, en: p.t, src: e.src, rec: e.rec, how: e.how || [] });
+    sentStart = false;
+  }
+  // join k^ to the next word
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].w && /^k\^$/i.test(out[i].t)) {
+      let j = i + 1; while (j < out.length && !out[j].w && /^\s+$/.test(out[j].t)) j++;
+      if (j < out.length && out[j].w) {
+        const kk = out[i].t; out[j].t = kk + (/^[A-Z]/.test(kk) ? out[j].t.charAt(0).toLowerCase() + out[j].t.slice(1) : out[j].t);
+        out[j].en = out[i].en + ' ' + out[j].en; out.splice(i, j - i); i--;
+      }
+    }
+  }
+  // ¡ before exclamations
+  let res = [], sent = [];
+  const flush = (bang) => { if (bang) { const f = sent.find(x => x.w); if (f) f.t = '¡' + f.t; } res = res.concat(sent); sent = []; };
+  out.forEach(x => { sent.push(x); if (!x.w && /[.!?]/.test(x.t)) flush(/!/.test(x.t)); });
+  flush(false);
+  return res;
+}
+
+/* ---------- Nala -> English */
+const NOUNS = new Set('note picture photo link video idea name sister brother son friend girlfriend call birthday number reason problem music report voicemail translator caption year car house home mom dad wife husband family email message letter phone book song work job dog cat kids son daughter question help birthday party trip'.split(' '));
+const PRON_EN = { väg: 'i', flì: 'you', wing: 'we', wrk: 'he', job: 'she', kr: 'they', or: 'it' };
+function normalizeNala(s) {
+  return s.replace(/\bi(?=[A-ZÀ-Þ])/g, '¡')
+    .replace(/`([aeiou])/gi, (m, v) => grave(v)).replace(/([aeiou])`/gi, (m, v) => grave(v))
+    .replace(/(\w)'([aiuo])(?=\w)/gi, (m, a, v) => a + grave(v)).replace(/(\w)'(a)(?=\s|$|[.,!?])/gi, (m, a, v) => a + grave(v)).replace(/([iu])'(?=\s|$|[.,!?])/gi, (m, v) => grave(v)).replace(/([aiou])'(?=[a-z])/gi, (m, v) => grave(v))
+    .replace(/([A-Za-z^]):(?=[A-Za-z])/g, '$1ä').replace(/(^|\s):(?=[A-Za-z])/g, '$1ä').replace(/~/g, '');
+}
+function grave(v) { return { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù', A: 'À', E: 'È', I: 'Ì', O: 'Ò', U: 'Ù' }[v] || v; }
+
+let REV = null, revState = 'idle';
+const COMMON = 'the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is was are were has had been am said did made went got'.split(' ');
+const RANK = new Map(COMMON.map((w, i) => [w, i]));
+function buildReverse(onProgress) {
+  return new Promise(resolve => {
+    if (REV) return resolve(REV);
+    REV = new Map(); const keys = Object.keys(CMU); let i = 0; revState = 'building';
+    const step = () => {
+      const end = Math.min(i + 6000, keys.length);
+      for (; i < end; i++) {
+        const k = keys[i]; if (!/^[a-z][a-z']*(\(\d\))?$/.test(k)) continue;
+        const w = k.replace(/\(\d\)$/, ''); const out = encodePhones(CMU[k].split(' '), w).out;
+        const arr = REV.get(out); if (!arr) REV.set(out, [w]); else if (!arr.includes(w) && arr.length < 8) arr.push(w);
+      }
+      if (onProgress) onProgress(i / keys.length);
+      if (i < keys.length) setTimeout(step, 0); else { revState = 'ready'; REV.forEach(a => a.sort(byRank)); resolve(REV); }
+    };
+    step();
+  });
+}
+function byRank(a, b) { const ra = RANK.has(a) ? RANK.get(a) : 1e4 + a.length * 10, rb = RANK.has(b) ? RANK.get(b) : 1e4 + b.length * 10; return ra - rb || a.localeCompare(b); }
+function revLookup(n) { return REV ? REV.get(n) : null; }
+
+function decodeWord(raw, prevEn) {
+  const n = raw.toLowerCase();
+  if (/^\d/.test(n)) return { en: raw, src: 'same' };
+  if (n.startsWith('k^') && n.length > 2) { const r = decodeWord(raw.slice(2), 'the'); return { ...r, en: 'the ' + r.en, how: ['k^ = the'].concat(r.how || []) }; }
+  if (n === 'k^') return { en: 'the', src: 'known', rec: NA2EN.get('k^') };
+  const lookup = s => OV_NA.get(s) || NA2EN.get(s);
+  let r = lookup(n);
+  if (r) return { en: pickForm(r, prevEn), src: r.kind === 'fix' ? 'fix' : 'known', rec: r };
+  const sufs = [['q', 'future'], ['d', 'past'], ['z', 'plural'], ['y', '-ing']];
+  const viaSuffix = useRev => {
+    for (const [s, label] of sufs) {
+      if (!(n.endsWith(s) && n.length > s.length + 1)) continue;
+      const base = n.slice(0, -s.length); let rr = useRev ? null : lookup(base), en = null, src = 'known';
+      if (rr) en = pickForm(rr, prevEn); else if (useRev) { const c = revLookup(base); if (c) { en = c[0]; src = 'rule'; } }
+      if (!en) continue;
+      if (s === 'q') return { en: base === 'väg' ? "I'll" : PRON_EN[base] ? cap(PRON_EN[base]) + "'ll" : 'will ' + en, src, rec: rr, how: ['q = will'] };
+      return { en: inflect(en.toLowerCase(), s), src, rec: rr, how: [label + ': add ' + s] };
+    }
+    return null;
+  };
+  const a = viaSuffix(false); if (a) return a;
+  const c = revLookup(n);
+  if (c) return { en: c[0], src: 'rule', alts: c.slice(1, 5), how: ['undid the sound swaps'] };
+  const b = viaSuffix(true); if (b) return b;
+  return { en: '[' + raw + ']', src: 'unknown' };
+}
+function pickForm(r, prevEn) {
+  const f = r.en, p = (prevEn || '').toLowerCase();
+  if (r.nala === 'sy') return p === 'i' ? 'am' : ['you', 'we', 'they'].includes(p) ? 'are' : 'is';
+  if (r.nala === 'syd') return ['you', 'we', 'they'].includes(p) ? 'were' : 'was';
+  if (r.nala === 'styl' && ['he', 'she', 'it'].includes(p)) return 'has';
+  return f[0];
+}
+function toEnglish(text) {
+  const parts = split(normalizeNala(text), WORD_NA), out = []; let sentStart = true, prevEn = '';
+  for (let k = 0; k < parts.length; k++) {
+    const p = parts[k];
+    if (!p.w) { out.push({ w: false, t: p.t.replace(/¡/g, '') }); if (/[.!?]/.test(p.t)) sentStart = true; continue; }
+    const t = p.t.replace(/^¡/, '');
+    let hit = null;
+    for (const ph of NA_PHRASES) {
+      let ok = true, idx = k, used = [];
+      for (let j = 0; j < ph.words.length; j++) {
+        while (idx < parts.length && !parts[idx].w && /^\s+$/.test(parts[idx].t)) idx++;
+        if (idx >= parts.length || !parts[idx].w || parts[idx].t.replace(/^¡/, '').toLowerCase() !== ph.words[j]) { ok = false; break; }
+        used.push(idx); idx++;
+      }
+      if (ok) { hit = { ph, end: used[used.length - 1] }; break; }
+    }
+    if (hit) {
+      let en = hit.ph.rec.en[0]; if (sentStart) en = cap(en);
+      out.push({ w: true, t: en, na: parts.slice(k, hit.end + 1).map(x => x.t).join(''), src: 'known', rec: hit.ph.rec, how: ['phrase'] });
+      k = hit.end; prevEn = en.split(' ').pop(); sentStart = false; continue;
+    }
+    const d = decodeWord(t, prevEn);
+    let en = d.en; if (sentStart || (isCap(t) && d.src !== 'known')) en = cap(en);
+    if (/^i$/.test(en)) en = 'I'; en = en.replace(/^i'll$/, "I'll");
+    out.push({ w: true, t: en, na: t, src: d.src, rec: d.rec, how: d.how || [], alts: d.alts });
+    prevEn = en.split(' ').pop(); sentStart = false;
+  }
+  const ws = out.filter(x => x.w);
+  ws.forEach((x, i) => { // flì before a noun reads as "your"
+    const y = ws[i + 1]; if (!y || (x.na || '').toLowerCase() !== 'flì') return;
+    const j = out.indexOf(x), between = out.slice(j + 1, out.indexOf(y)).map(z => z.t).join('');
+    const stem = y.t.toLowerCase().replace(/^the /, '').replace(/(es|s)$/, '');
+    if (/^\s*$/.test(between) && (NOUNS.has(stem) || NOUNS.has(y.t.toLowerCase()))) x.t = x.t === 'You' ? 'Your' : 'your';
+  });
+  // a -> an before a vowel sound
+  ws.forEach((x, i) => { if (/^a$/i.test(x.t) && ws[i + 1] && /^[aeiou]/i.test(ws[i + 1].t) && !/^(one|uni|use|eu)/i.test(ws[i + 1].t)) x.t = x.t === 'A' ? 'An' : 'an'; });
+  return out;
+}
+
+/* ---------- display helpers */
+function toOldStyle(s) {
+  return s.replace(/ä/g, ':').replace(/Ä/g, ':').replace(/([àìùòè])/g, c => '`' + ({ à: 'a', ì: 'i', ù: 'u', ò: 'o', è: 'e' })[c]).replace(/¡/g, 'i');
+}
+function speakable(s) {
+  return s.toLowerCase().replace(/¡/g, '').replace(/k\^/g, 'kuh ').replace(/\^/g, ' ')
+    .replace(/väg/g, 'vegg').replace(/ä/g, 'eh').replace(/à/g, 'ah').replace(/ì/g, 'ih').replace(/ù/g, 'oo').replace(/ò/g, 'oh')
+    .replace(/q/g, 'kw').replace(/c(?=[eiy])/g, 's').replace(/c/g, 'k');
+}
+function needsCMU(text, dir) {
+  if (dir === 'en') { return split(text, WORD_EN).some(p => { if (!p.w) return false; const w = p.t.toLowerCase(); return !(EN2NA.has(w) || CONTR[w] || OV_EN.has(w) || /^\d/.test(w) || lemmas(w).some(([l]) => EN2NA.has(l)) || IRR[w]); }); }
+  return split(normalizeNala(text), WORD_NA).some(p => { if (!p.w) return false; const n = p.t.replace(/^¡/, '').toLowerCase().replace(/^k\^/, ''); if (!n) return false; return !(NA2EN.has(n) || OV_NA.has(n) || ['q', 'd', 'z', 'y'].some(s => n.endsWith(s) && NA2EN.has(n.slice(0, -1)))); });
+}
+
+G.Nala = { VOCAB, ALL, NOTES, EN2NA, NA2EN, toNala, toEnglish, encodeWord, encodePhones, encodeSpelling, normalizeNala, toOldStyle, speakable,
+  loadCMU, setCMU, buildReverse, needsCMU, setCorrections, cmuStatus: () => cmuState, revStatus: () => revState };
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+
+</script>
+<script>
+{
+const N = window.Nala, $ = s => document.querySelector(s);
+const WILL = 'willnac@gmail.com';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const store = { get(k, d) { try { const v = localStorage.getItem('nolo.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('nolo.' + k, JSON.stringify(v)); } catch (e) {} } };
+const toastEl = $('#toast'); let toastT;
+const toast = m => { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); };
+
+/* ---------- state */
+let dir = store.get('dir', 'en'), lastTokens = [], fixes = store.get('fixes', []);
+N.setCorrections(fixes);
+const src = $('#src'), out = $('#out'), statusEl = $('#status');
+
+/* ---------- routing */
+const VIEWS = ['translate', 'dictionary', 'rules', 'history', 'fix'];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'translate';
+  VIEWS.forEach(x => $('#v-' + x).classList.toggle('on', x === v));
+  document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'dictionary') renderDict();
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+/* ---------- translate */
+const KEYS = ['ä', 'ì', 'ù', 'ò', 'à', '¡', '^'];
+$('#keys').innerHTML = KEYS.map(k => `<button type="button" data-k="${esc(k)}" aria-label="Type ${esc(k)}">${esc(k)}</button>`).join('');
+const EX = { en: ['Hi! How are you?', 'Thanks for the note.', 'Happy Nala!', "I'll call you tomorrow.", 'Take care, my friend.'],
+  na: ['¡Huxing Nolo!', 'Cùy àt k^nortt.', 'Väg hortp flì sy wläg.', 'Nvägs tikly tank flì.', 'Bväg k^wont, vägq krùl flì tankmix.'] };
+function setDir(d) {
+  dir = d; store.set('dir', d);
+  $('#fromLbl').textContent = d === 'en' ? 'English' : 'Nala';
+  $('#toLbl').textContent = d === 'en' ? 'Nala' : 'English';
+  src.placeholder = d === 'en' ? 'Type or say something in English…' : 'Type or paste Nala…';
+  src.classList.toggle('hand', d === 'na'); src.style.fontSize = d === 'na' ? '23px' : '';
+  $('#keys').hidden = d !== 'na';
+  $('#oldWrap').hidden = d !== 'en';
+  out.classList.toggle('hand', d === 'en'); out.classList.toggle('en', d === 'na');
+  $('#examples').innerHTML = EX[d].map(e => `<button type="button">${esc(e)}</button>`).join('');
+  translate();
+}
+$('#swap').onclick = () => { const txt = outText(false); setDir(dir === 'en' ? 'na' : 'en'); if (txt) { src.value = txt; translate(); } };
+$('#examples').onclick = e => { const b = e.target.closest('button'); if (b) { src.value = b.textContent; translate(); } };
+$('#keys').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k, s = src.selectionStart ?? src.value.length, en = src.selectionEnd ?? s;
+  src.value = src.value.slice(0, s) + k + src.value.slice(en); src.focus(); src.selectionStart = src.selectionEnd = s + k.length; translate(); };
+$('#clear').onclick = () => { src.value = ''; translate(); src.focus(); };
+$('#old').checked = store.get('old', false);
+$('#old').onchange = () => { store.set('old', $('#old').checked); render(); };
+let tT; src.addEventListener('input', () => { clearTimeout(tT); tT = setTimeout(translate, 220); });
+
+let loadingShown = false;
+async function ensureData(text) {
+  if (!N.needsCMU(text, dir)) return;
+  if (N.cmuStatus() === 'idle') {
+    statusEl.textContent = 'Loading the English pronunciation dictionary (about 4.5 MB, one time)…'; loadingShown = true;
+    const ok = await N.loadCMU();
+    statusEl.textContent = ok ? '' : "Couldn't load the pronunciation dictionary, so new words are rough guesses from spelling. Check your connection.";
+    if (ok) translate();
+    return;
+  }
+  if (dir === 'na' && N.cmuStatus() === 'ready' && N.revStatus() === 'idle') {
+    statusEl.textContent = 'Getting ready to read new Nala words…';
+    await N.buildReverse(p => { statusEl.textContent = 'Getting ready to read new Nala words… ' + Math.round(p * 100) + '%'; });
+    statusEl.textContent = ''; translate();
+  }
+}
+function translate() {
+  const t = src.value;
+  $('#examples').hidden = !!t.trim();
+  if (!t.trim()) { lastTokens = []; render(); return; }
+  lastTokens = dir === 'en' ? N.toNala(t) : N.toEnglish(t);
+  render(); ensureData(t); checkDir(t);
+}
+const COMMON = new Set('the a an and is are was you i to of it my your hi hello how what thanks thank please happy good love friend for in on with this that we me see call talk'.split(' '));
+function checkDir(t) {
+  const h = $('#hint'), words = t.toLowerCase().match(/[a-z']+/g) || [];
+  const looksEn = dir === 'na' && words.length >= 2 && !/[äëìùòà¡^`:]/i.test(t) && words.filter(w => COMMON.has(w) || N.EN2NA.has(w)).length / words.length >= 0.5;
+  h.hidden = !looksEn;
+  if (looksEn) { h.innerHTML = 'This looks like English. <button type="button" id="flip">Translate it to Nala instead</button>'; $('#flip').onclick = () => { const s = src.value; setDir('en'); src.value = s; translate(); }; }
+}
+function shown(tok) { return dir === 'en' && $('#old').checked ? N.toOldStyle(tok.t) : tok.t; }
+function render() {
+  if (!lastTokens.length) { out.innerHTML = '<span class="empty">Your translation shows up here.</span>'; return; }
+  out.innerHTML = lastTokens.map((x, i) => x.w ? `<button type="button" class="w ${({ known: 'k', fix: 'f', rule: 'r', rough: 'g', unknown: 'u', same: 'k' })[x.src] || 'k'}" data-i="${i}">${esc(shown(x))}</button>` : esc(x.t)).join('');
+}
+function outText(display = true) { return lastTokens.map(x => display ? shown(x) : x.t).join('').trim(); }
+out.onclick = e => { const b = e.target.closest('.w'); if (b) wordSheet(lastTokens[+b.dataset.i]); };
+
+/* ---------- word details */
+const KIND = { w: 'Word swap (learned, not built)', s: 'Built from the sound swaps', p: 'Phrase', fix: 'Your correction' };
+const SRC = { known: 'A known Nala word', fix: 'Your correction', rule: 'Built from the rules (not on record)', rough: 'Rough guess from the spelling', unknown: 'Not found', same: 'Unchanged' };
+function wordSheet(x) {
+  const isNa = dir === 'en', na = isNa ? x.t : x.na, en = isNa ? x.en : x.t, r = x.rec;
+  const rows = [['What it is', SRC[x.src] || '']];
+  if (r && r.kind && KIND[r.kind]) rows.push(['Type', KIND[r.kind] + (r.flag === '~' ? ' (likely)' : r.flag === '?' ? ' (a guess)' : '')]);
+  if (r && r.en && r.en.length > 1) rows.push(['Also means', r.en.join(', ')]);
+  if (x.how && x.how.length && x.src !== 'rough') rows.push(['How', x.how.join(' · ')]);
+  if (r && r.entry && r.entry.note) rows.push(['Note', r.entry.note]);
+  if (x.alts && x.alts.length) rows.push(['Or maybe', x.alts.join(', ')]);
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><p class="naw">${esc(na || '')}</p><p style="margin:0;font-size:20px">${esc(en || '')}</p>
+    <dl>${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    <div class="acts"><button class="primary" id="sSay">Hear it</button><button class="ghost" id="sFix">Suggest a fix</button></div>`);
+  $('#sSay').onclick = () => say(na, true);
+  $('#sFix').onclick = () => { closeSheet(); prefillFix(en, na); };
+}
+function openSheet(html) { $('#sheetCard').innerHTML = html; $('#sheet').classList.add('on'); const x = $('#sheetCard .x'); if (x) x.focus(); }
+function closeSheet() { $('#sheet').classList.remove('on'); }
+$('#sheet').onclick = e => { if (e.target.closest('[data-close]')) closeSheet(); };
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ---------- voice */
+const synth = window.speechSynthesis;
+let voices = [], vp = store.get('voice2', { name: '', pitch: 0.95, rate: 0.92 });
+const PREF = [/^aaron/i, /^daniel/i, /^arthur/i, /^alex$/i, /^tom\b/i, /^evan/i, /^nathan/i, /guy/i, /david/i, /google uk english male/i, /\bmale\b/i];
+const NOVELTY = /grandpa|grandma|fred|ralph|rocko|eddy|bahh|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|whisper|wobble|zarvox|albert|bad news|good news/i;
+function loadVoices() { if (!synth) return; voices = synth.getVoices().filter(v => /^en/i.test(v.lang)); }
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+function pickVoice() {
+  if (vp.name) { const v = voices.find(v => v.name === vp.name); if (v) return v; }
+  for (const re of PREF) { const v = voices.find(v => re.test(v.name) && !NOVELTY.test(v.name)); if (v) return v; }
+  return voices[0] || null;
+}
+function say(text, nala) {
+  if (!synth) { toast("This browser can't speak. Try Safari or Chrome."); return; }
+  try {
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(nala ? N.speakable(text) : text);
+    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    u.pitch = vp.pitch; u.rate = vp.rate;
+    u.onstart = () => $('#speak span').textContent = 'Stop';
+    u.onend = u.onerror = () => $('#speak span').textContent = 'Hear it';
+    synth.speak(u);
+  } catch (e) { toast("Couldn't play the voice here."); }
+}
+$('#speak').onclick = () => {
+  if (synth && synth.speaking) { synth.cancel(); $('#speak span').textContent = 'Hear it'; return; }
+  const t = outText(false); if (!t) { toast('Type something to translate first.'); return; }
+  say(t, dir === 'en');
+};
+$('#voiceBtn').onclick = () => {
+  loadVoices();
+  const opts = voices.map(v => `<option ${v.name === (pickVoice() || {}).name ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><h3>Voice</h3>
+    <p style="color:var(--soft);margin-top:0">Nolo picks a man's voice when your phone has one. On iPhones, <b>Aaron</b> or <b>Evan</b> sound natural; better-quality versions can be downloaded in Settings → Accessibility → Spoken Content → Voices.</p>
+    <label class="field"><span>Voice</span><select id="vName">${opts || '<option>Default voice</option>'}</select></label>
+    <label class="field"><span>Pitch</span><input class="range" type="range" id="vPitch" min="0.5" max="1.2" step="0.05" value="${vp.pitch}"></label>
+    <label class="field"><span>Speed</span><input class="range" type="range" id="vRate" min="0.6" max="1.1" step="0.02" value="${vp.rate}"></label>
+    <div class="acts"><button class="primary" id="vTest">Try it</button><button class="ghost" id="vReset">Reset</button></div>`);
+  const saveV = () => { vp = { name: $('#vName').value, pitch: +$('#vPitch').value, rate: +$('#vRate').value }; store.set('voice2', vp); };
+  ['vName', 'vPitch', 'vRate'].forEach(id => $('#' + id).onchange = saveV);
+  $('#vTest').onclick = () => { saveV(); say('Hväg dortp. Väg hortp flì sy wläg.', true); };
+  $('#vReset').onclick = () => { vp = { name: '', pitch: 0.95, rate: 0.92 }; store.set('voice2', vp); closeSheet(); toast('Voice reset'); };
+};
+
+/* ---------- microphone */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null;
+if (!SR) $('#mic').title = 'Speech input needs Safari or Chrome';
+$('#mic').onclick = () => {
+  if (!SR) { toast('Speech input works in Safari and Chrome. You can also use your keyboard’s mic key.'); return; }
+  if (rec) { rec.stop(); return; }
+  try {
+    rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = false;
+    const before = src.value ? src.value.replace(/\s*$/, ' ') : '';
+    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; src.value = before + t; translate(); };
+    rec.onerror = e => { toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The mic is blocked here. Open Nolo directly in Safari or Chrome and allow the microphone.' : 'Didn’t catch that. Try again.'); };
+    rec.onend = () => { rec = null; $('#mic').classList.remove('live'); };
+    rec.start(); $('#mic').classList.add('live');
+    if (dir === 'na') toast('Speech recognition only knows real languages, so spoken Nala is hit or miss.');
+  } catch (e) { rec = null; toast('The mic is not available here.'); }
+};
+
+/* ---------- copy / share */
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Copied'); return; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Select the text and copy it'); } ta.remove();
+}
+$('#copy').onclick = () => { const t = outText(); if (t) copyText(t); };
+if (navigator.share && !/claude|anthropic/i.test(location.hostname)) $('#share').hidden = false;
+$('#share').onclick = async () => { const t = outText(); if (!t) return; try { await navigator.share({ text: t }); } catch (e) {} };
+
+/* ---------- dictionary */
+let filt = 'all';
+const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function renderDict() {
+  const q = fold($('#q').value.trim());
+  const rows = N.ALL.filter(e => (filt === 'all' || e.kind === filt) && (!q || fold(e.en).includes(q) || fold(e.na).includes(q)))
+    .sort((a, b) => fold(a.en).localeCompare(fold(b.en)));
+  $('#count').textContent = rows.length + (rows.length === 1 ? ' entry' : ' entries');
+  $('#dict').innerHTML = rows.map(e => `<li><button type="button" data-na="${esc(e.na)}"><span>${esc(e.en)}${e.flag === '~' ? '<span class="tag">likely</span>' : e.flag === '?' ? '<span class="tag">guess</span>' : ''}</span><span class="na">${esc(e.na)}</span></button></li>`).join('')
+    || '<li style="padding:14px 4px;color:var(--soft)">No match. Try the translator: it builds new words from the rules.</li>';
+}
+$('#q').addEventListener('input', renderDict);
+$('#filt').onclick = e => { const b = e.target.closest('button'); if (!b) return; filt = b.dataset.f; $('#filt').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderDict(); };
+$('#dict').onclick = e => { const b = e.target.closest('button[data-na]'); if (!b) return; const ent = N.ALL.find(x => x.na === b.dataset.na); if (!ent) return;
+  openSheet(`<button class="x" data-close aria-label="Close">×</button><p class="naw">${esc(ent.na)}</p><p style="margin:0;font-size:20px">${esc(ent.en)}</p>
+    <dl><dt>Type</dt><dd>${esc(KIND[ent.kind] || '')}${ent.flag === '~' ? ' (likely)' : ent.flag === '?' ? ' (a guess)' : ''}</dd>${ent.note ? `<dt>Note</dt><dd>${esc(ent.note)}</dd>` : ''}</dl>
+    <div class="acts"><button class="primary" id="dSay">Hear it</button><button class="ghost" id="dFix">Suggest a fix</button></div>`);
+  $('#dSay').onclick = () => say(ent.na.split(' / ')[0], true);
+  $('#dFix').onclick = () => { closeSheet(); prefillFix(ent.en, ent.na); };
+};
+
+/* ---------- rules tables */
+const cards = (id, rows) => { $(id).innerHTML = rows.map(([en, na, ex]) => `<li><span class="na">${esc(na)}</span><b>${esc(en)}</b><small>${esc(ex)}</small></li>`).join(''); };
+const tbl = (id, head, rows, naCol) => { $(id).innerHTML = `<thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${esc(head[i])}"${i === naCol ? ' class="na"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`; };
+cards('#tSound', [
+  ['long A ("ay")', 'tor', 'name → ntorm, take → ttork, say → stor, great → grtort'], ['long E ("ee")', 'ing', 'we → wing, please → plingz, keep → kingp, happy → huxing'],
+  ['long I ("eye")', 'väg', 'I → väg, by → bväg, nice → nvägs, idea → vägdinga (but my → mäg)'], ['long O ("oh")', 'ort', 'note → nortt, hope → hortp, so → sort, photo → forttort'],
+  ['"oo"', 'ank', 'to → tank, cool → kankl, overdue → ortvatdank'], ['"you"', 'flì', 'you → flì, new → nflì, music → mflìzän, use → flìz'],
+  ['"aw" / "all"', 'rù', 'all → rùl, call → krùl, also → rùlsort'], ['"air"', 'aw', 'care → kaw, fanfare → fimplfaw'], ['"ear"', 'ävr', 'here → hävr, years → yävrz'],
+  ['"oy"', 'ul', 'enjoy → ikjul, voicemail → vulsmtorl'], ['"ow" (as in out)', 'iq', 'out → iqt, round → riqnd'], ['"-al" / "-le"', 'oy', 'final → fvägnoy, couple → kupoy'],
+  ['"-er" (unstressed)', 'at', 'remember → ringmokbat, sister → sägtat, number → nästbat'], ['"or"', 'it', 'short → qitt, report → ringpitt, course → kits'],
+  ['short i (as in "is")', 'äg', 'this → cäg, sister → sägtat, missed → mägd'], ['"el"', 'läg', 'well → wläg, tell → tläg, welcome → wlägkäst'],
+  ['"um"', 'äst', 'some → säst, come → käst, number → nästbat'], ['"est"', 'um', 'best → bum, interest → qältatum'],
+  ['"un" / "-tion"', 'ìt', 'son → sìt, reason → ringsìt, funny → fìting, caption → kuxqìt'], ['"on" / "ong"', 'tùc', 'on → tùc, long → ltùcg'],
+  ['"day"', 'änt', 'today → tänt, Sunday → Sìtänt, birthday → Batcänt'], ['"sh"', 'q', 'short → qitt, -tion → qìt'], ['"th"', 'c', 'this → cäg, both → bortc, those → cok']]);
+cards('#tSyl', [
+  ['-ing (ending)', 'y', 'sending → sify, writing → runy, talking → tikly'], ['en', 'ik', 'happen → huxik, mention → mikqìt, enjoy → ikjul, enter → iktat'],
+  ['ick / ic', 'än', 'quick → kwän, music → mflìzän, picture → päntflìr'], ['an', 'impl', 'and → impld, any → impling, many → mimpling, stand → stimpld'],
+  ['ap', 'ux', 'happy → huxing, caption → kuxqìt'], ['re- ("ree")', 'ring', 'reply → ringplväg, return → ringtatn, report → ringpitt'],
+  ['in', 'qäl', 'in → qäl, into → qältank, interest → qältatum'], ['ip / id', 'ug / ub', 'tip → tug, trip → trug, video → vubingort'], ['uck', 'od', 'one of the original swaps']]);
+cards('#tGram', [
+  ['Past tense: add d, even for irregular verbs', '-d', 'styl → styld (have → had), sy → syd (is → was), lòd → lòdd (go → went)'],
+  ['Future: add q, usually to "I"', '-q', 'vägq = I\'ll'], ['Plural and possessive: add z', '-z', 'gromz (girls), sägtatz (sisters), flìz (yours)'],
+  ['-ing becomes y', '-y', 'sify (sending), runy (writing), tikly (talking)'], ['Exclamations start with ¡', '¡', '¡Huxing Nolo! (Happy Nala!)']]);
+tbl('#tSay', ['Letter', 'Best guess', 'As in'], [['ä', '"eh"', 'bed'], ['ì', '"ih"', 'sit'], ['ù', '"oo"', 'food'], ['ò', '"oh"', 'go'], ['à', '"ah"', 'father'], ['q', '"kw"', 'queen'], ['c', '"k", or "s" before e and i', 'cat, city'], ['k^', '"kuh"', 'the']], 0);
+
+/* ---------- history: next anniversary */
+const roman = n => [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']].reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+{ const now = new Date(), y = now.getFullYear(), feb16 = new Date(y, 1, 16), today = new Date(y, now.getMonth(), now.getDate());
+  const isToday = today.getTime() === feb16.getTime(), yr = today > feb16 ? y + 1 : y, num = yr - 1964;
+  $('#anniv').textContent = isToday ? `¡Huxing Nolo ${roman(num)}! Happy Nala, today.` : `Next: ¡Huxing Nolo ${roman(num)}! on February 16, ${yr}`; }
+try { if (matchMedia('(display-mode: standalone)').matches) $('#installTip').hidden = true; } catch (e) {}
+
+/* ---------- fix it */
+$('#addr').textContent = WILL;
+function prefillFix(en, na) { location.hash = 'fix'; $('#fKind').value = 'word'; $('#fEn').value = en || ''; $('#fNa').value = na || ''; $('#fNote').focus(); }
+function fixesText() { return fixes.map((f, i) => `${i + 1}. [${({ word: 'Word', sound: 'Sound rule', say: 'Pronunciation', other: 'Other' })[f.kind]}] ${f.english || '—'} = ${f.nala || '—'}${f.say ? ` (sounds like: ${f.say})` : ''}${f.note ? `\n   ${f.note}` : ''}`).join('\n'); }
+function renderFixes() {
+  $('#fixCount').textContent = fixes.length ? `(${fixes.length})` : '';
+  $('#fixList').innerHTML = fixes.length ? fixes.map((f, i) => `<li><div><b>${esc(f.english || '—')}</b> = <span class="hand" style="color:var(--red);font-size:20px">${esc(f.nala || '—')}</span><small>${esc(({ word: 'Word or phrase', sound: 'Sound swap rule', say: 'Pronunciation', other: 'Other' })[f.kind])}${f.say ? ' · sounds like ' + esc(f.say) : ''}</small>${f.note ? `<small>${esc(f.note)}</small>` : ''}</div><button class="ghost" data-del="${i}" aria-label="Delete">Delete</button></li>`).join('') : '<li style="color:var(--soft)">None yet.</li>';
+  const body = `Hi Will,\n\nHere are my corrections for the Nala translator:\n\n${fixesText()}\n`;
+  $('#mail').href = `mailto:${WILL}?subject=${encodeURIComponent('Nala corrections')}&body=${encodeURIComponent(body)}`;
+}
+$('#fixForm').onsubmit = e => {
+  e.preventDefault();
+  const f = { kind: $('#fKind').value, english: $('#fEn').value.trim(), nala: $('#fNa').value.trim(), say: $('#fSay').value.trim(), note: $('#fNote').value.trim(), at: new Date().toLocaleString() };
+  if (!f.english && !f.nala && !f.note) { toast('Fill in at least one box'); return; }
+  fixes.push(f); store.set('fixes', fixes); N.setCorrections(fixes); renderFixes(); e.target.reset();
+  toast(f.kind === 'word' && f.english && f.nala ? 'Saved. The translator now uses it on this phone.' : 'Saved');
+};
+$('#fixList').onclick = e => { const b = e.target.closest('[data-del]'); if (!b) return; fixes.splice(+b.dataset.del, 1); store.set('fixes', fixes); N.setCorrections(fixes); renderFixes(); };
+$('#mail').onclick = e => { if (!fixes.length) { e.preventDefault(); toast('Save a correction first'); } };
+$('#copyFix').onclick = () => { if (!fixes.length) { toast('Save a correction first'); return; } copyText(`Nala corrections for Will (${WILL}):\n\n${fixesText()}`); };
+renderFixes();
+
+/* ---------- start */
+setDir(dir);
+route();
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude|anthropic/i.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+}
+
+</script>
+</body>
+</html>
